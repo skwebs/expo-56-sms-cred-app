@@ -1,0 +1,10 @@
+{
+  "name": "credsense-sms-module",
+  "version": "0.1.0",
+  "description": "Custom native module to fetch Android messages using cursor pagination",
+  "main": "src/CredSenseSmsModule.ts",
+  "types": "src/CredSenseSmsModule.types.ts",
+  "peerDependencies": {
+    "expo": "*"
+  }
+}
