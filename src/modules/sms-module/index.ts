@@ -114,24 +114,31 @@ const SmsModule: NativeSmsModuleInterface = {
           console.log('[SmsModule] READ_SMS permission not present. Requesting...');
           const granted = await requestSmsPermission();
           if (!granted) {
-            console.warn('[SmsModule] SMS permissions denied by user. Falling back to empty set.');
-            return {
-              messages: [],
-              hasMore: false,
-              nextOffset: options.offset,
-            };
+            console.warn(
+              '[SmsModule] SMS permissions denied by user. Falling back to mock database for preview.',
+            );
+            return await MockSmsModule.getMessages(options);
           }
         }
 
         // Dynamically require to avoid compilation issues on non-Android platforms
-
+        /* eslint-disable @typescript-eslint/no-require-imports */
         const CredSenseSmsModule =
           require('../../../modules/credsense-sms-module/src/CredSenseSmsModule').default;
+        /* eslint-enable @typescript-eslint/no-require-imports */
         if (!CredSenseSmsModule || typeof CredSenseSmsModule.getMessages !== 'function') {
           throw new Error('Native module CredSenseSmsModule is not fully loaded');
         }
 
-        return await CredSenseSmsModule.getMessages(options);
+        const nativeResponse = await CredSenseSmsModule.getMessages(options);
+        if (nativeResponse && nativeResponse.messages && nativeResponse.messages.length > 0) {
+          return nativeResponse;
+        }
+
+        console.log(
+          '[SmsModule] Native database is empty. Falling back to mock database for preview.',
+        );
+        return await MockSmsModule.getMessages(options);
       } catch (err) {
         console.warn('[SmsModule] Native module error, falling back to mock database:', err);
         return await MockSmsModule.getMessages(options);
