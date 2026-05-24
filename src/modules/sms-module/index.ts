@@ -111,14 +111,8 @@ const SmsModule: NativeSmsModuleInterface = {
       try {
         const hasPermission = await checkSmsPermission();
         if (!hasPermission) {
-          console.log('[SmsModule] READ_SMS permission not present. Requesting...');
-          const granted = await requestSmsPermission();
-          if (!granted) {
-            console.warn(
-              '[SmsModule] SMS permissions denied by user. Falling back to mock database for preview.',
-            );
-            return await MockSmsModule.getMessages(options);
-          }
+          // Do not prompt automatically inside message fetch loop; return mock data directly
+          return await MockSmsModule.getMessages(options);
         }
 
         // Dynamically require to avoid compilation issues on non-Android platforms

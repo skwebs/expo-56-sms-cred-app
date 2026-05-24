@@ -1,14 +1,25 @@
 import { FlashList } from '@shopify/flash-list';
 import { router } from 'expo-router';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { StyleSheet, ActivityIndicator, TextInput, Pressable, useColorScheme } from 'react-native';
+import {
+  StyleSheet,
+  ActivityIndicator,
+  TextInput,
+  Pressable,
+  useColorScheme,
+  Platform,
+} from 'react-native';
 import { GestureHandlerRootView, Swipeable } from 'react-native-gesture-handler';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Colors, Spacing } from '@/constants/theme';
-import SmsModule, { SmsMessage } from '@/modules/sms-module';
+import SmsModule, {
+  SmsMessage,
+  checkSmsPermission,
+  requestSmsPermission,
+} from '@/modules/sms-module';
 import { isFinancialSms, extractAmount } from '@/parser/classifier';
 import { useSmsStore } from '@/store/sms-store';
 import { getRelativeDateGroup, formatMessageTimestamp } from '@/utils/date-utils';
@@ -65,6 +76,27 @@ export default function InboxScreen() {
   const [searchInput, setSearchInput] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [financialOnly, setFinancialOnly] = useState(false);
+
+  const [hasPermission, setHasPermission] = useState<boolean | null>(
+    Platform.OS !== 'android' ? true : null,
+  );
+
+  // Check initial permission status on mount
+  useEffect(() => {
+    if (Platform.OS === 'android') {
+      checkSmsPermission().then(granted => {
+        setHasPermission(granted);
+      });
+    }
+  }, []);
+
+  const handleGrantPermission = async () => {
+    const granted = await requestSmsPermission();
+    setHasPermission(granted);
+    if (granted) {
+      loadData(true);
+    }
+  };
 
   // Debounce search input
   useEffect(() => {
@@ -347,6 +379,20 @@ export default function InboxScreen() {
             </ThemedText>
           </ThemedView>
 
+          {hasPermission === false && Platform.OS === 'android' && (
+            <ThemedView style={styles.permissionBanner}>
+              <ThemedView style={styles.permissionTextContainer}>
+                <ThemedText style={styles.permissionTitle}>Demo Mode Enabled</ThemedText>
+                <ThemedText style={[styles.permissionSubtitle, { color: colors.textSecondary }]}>
+                  CredSense needs SMS permission to organize your bank alerts and cards locally.
+                </ThemedText>
+              </ThemedView>
+              <Pressable onPress={handleGrantPermission} style={styles.permissionButton}>
+                <ThemedText style={styles.permissionButtonText}>Grant Access</ThemedText>
+              </Pressable>
+            </ThemedView>
+          )}
+
           {/* Dynamic Search & Filters Row */}
           <ThemedView style={styles.topContainer}>
             <ThemedView type="backgroundElement" style={styles.searchBar}>
@@ -572,6 +618,45 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     color: '#2ECC71',
+  },
+  permissionBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: Spacing.three,
+    marginHorizontal: Spacing.three,
+    marginBottom: Spacing.two,
+    borderRadius: Spacing.two,
+    borderWidth: 1,
+    borderColor: 'rgba(52, 152, 219, 0.2)',
+    backgroundColor: 'rgba(52, 152, 219, 0.08)',
+    gap: Spacing.three,
+  },
+  permissionTextContainer: {
+    flex: 1,
+    gap: Spacing.half,
+  },
+  permissionTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#3498DB',
+  },
+  permissionSubtitle: {
+    fontSize: 11,
+    lineHeight: 15,
+    fontWeight: '500',
+  },
+  permissionButton: {
+    backgroundColor: '#3498DB',
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two,
+    borderRadius: Spacing.one,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  permissionButtonText: {
+    color: '#ffffff',
+    fontSize: 12,
+    fontWeight: '700',
   },
   emptyContainer: {
     flex: 1,
